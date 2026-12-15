@@ -1,0 +1,215 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Christmas Word Calendar</title>
+<meta name="claude:search" content="An interactive advent calendar with 24 English Christmas words for children. Open a door and match the picture and the word, listen, or spell it. Play alone or in two teams, or study the picture flashcards first.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Lilita+One&display=swap">
+<style>
+/* Layout: score bar on top, a 6x4 advent calendar (4x6 on phones), questions in one large dialog */
+:root{--wall:#781c30;--wall2:#4d0f20;--paper:#fffdf8;--ink:#22233f;--pine:#146448;--gold:#ffc43d;--red:#c92a44;--line:#d8d3e6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,var(--wall),var(--wall2));background-color:var(--wall2);color:#fff;font:500 1.1rem/1.4 Fredoka,"Trebuchet MS",system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding-block:14px 36px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0 0 10px;text-align:center;color:var(--gold);font:400 clamp(1.8rem,7vw,3.1rem)/1.1 "Lilita One",Fredoka,sans-serif}
+button{font:600 1.1rem Fredoka,"Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--line);border-radius:14px;min-height:46px;min-width:46px;padding:6px 14px;cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible{outline:4px solid #5aa0ff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.on{background:var(--gold);border-color:var(--gold)}
+#score{margin:12px 0;min-height:46px;font-size:1.2rem}
+.team{border:3px solid #ffffff55;border-radius:14px;padding:6px 16px}
+.team.turn{background:var(--paper);color:var(--ink);border-color:var(--gold)}
+.cal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(min-width:640px){.cal,.cards{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
+.door{aspect-ratio:1;padding:4px;min-width:0;border:3px solid var(--gold);border-radius:14px;background:var(--pine);color:#fff;font:400 clamp(1.8rem,7vw,2.8rem) "Lilita One",Fredoka,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
+.door:nth-child(3n+2){background:var(--red)}
+.door:nth-child(4n+3){background:#28508f}
+.door:not(:disabled):hover{transform:rotate(-2deg) scale(1.04)}
+.door.open{background:var(--paper);color:var(--ink);font:600 clamp(.68rem,2.2vw,.95rem)/1.1 Fredoka,sans-serif}
+.door.locked{opacity:.55}
+.door svg,.card svg{width:66%;height:auto;flex:none}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.card{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:8px 4px;font-size:clamp(.8rem,2.6vw,1rem);line-height:1.15}
+.card.hide span{visibility:hidden}
+dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:5px solid var(--gold);border-radius:24px;background:var(--paper);color:var(--ink);padding:16px;text-align:center}
+dialog::backdrop{background:#1a0610cc}
+dialog h2{margin:0 0 10px;font-size:1.4rem}
+.hero svg{width:min(210px,45vw);height:auto}
+.word{font-size:clamp(1.8rem,7vw,2.6rem);font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.opts button{min-height:64px;font-size:clamp(1rem,4vw,1.35rem)}
+.opts svg{width:min(120px,100%);height:auto}
+.right{background:#d6f3e3!important;border-color:var(--pine)!important}
+.wrong{background:#fde2e6!important;border-color:var(--red)!important;animation:no .4s}
+@keyframes no{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
+.slot{width:36px;height:46px;border-bottom:4px solid var(--ink);font-size:1.8rem;font-weight:600}
+.msg{min-height:1.5em;font-weight:600;font-size:1.25rem;margin:8px 0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transform:none!important}}
+</style>
+<main>
+  <h1>Christmas Word Calendar</h1>
+  <div class="row" id="menu"></div>
+  <div class="row" id="score" aria-live="polite"></div>
+  <div id="view"></div>
+</main>
+<dialog id="dlg" aria-label="Question"></dialog>
+<script>
+const P='#146448',R='#c92a44',G='#ffc43d',K='#22233f',BR='#a5652f',SK='#ffd3ae',W='#fff';
+const path=(d,f,x='')=>'<path d="'+d+'" fill="'+f+'" '+x+'/>';
+const line=(d,c,w,x='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+x+'/>';
+const circ=(x,y,r,f,e='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" '+e+'/>';
+const rect=(x,y,w,h,f,r=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'"/>';
+const eyes=(y,a=42,b=58)=>circ(a,y,3,K)+circ(b,y,3,K);
+const star=(cx,cy,r,f)=>{let d='';for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;d+=(i?'L':'M')+(cx+q*Math.cos(a)).toFixed(1)+' '+(cy+q*Math.sin(a)).toFixed(1)}return path(d+'Z',f)};
+const leaf=(x,y,a)=>'<g transform="translate('+x+' '+y+') rotate('+a+')">'+path('M0 0Q6-14 16-9Q18-18 28-12Q34-18 42 0Q34 18 28 12Q18 18 16 9Q6 14 0 0Z',P)+line('M3 0H36','#8fd0ae',2)+'</g>';
+const oval=(x,y,a)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="17" ry="7" fill="#5c9e52" transform="rotate('+a+' '+x+' '+y+')"/>';
+const ICON={
+tree:rect(43,80,14,16,BR)+path('M50 14 74 44H63L82 68H70L90 86H10L30 68H18L37 44H26Z',P)+circ(40,60,4,R)+circ(62,74,4,G)+circ(55,42,4,R)+star(50,13,11,G),
+bauble:line('M50 4V22',K,2)+rect(41,20,18,12,'#b9bccb',3)+circ(50,62,31,R)+line('M22 56Q50 70 78 56',G,7)+circ(38,48,7,'#ffffff99'),
+star:star(50,52,44,G),
+present:rect(18,42,64,48,R,4)+rect(13,30,74,16,'#e0415a',4)+rect(43,30,14,60,G)+path('M50 30C20 4 12 30 50 30C88 30 80 4 50 30Z','none','stroke="'+G+'" stroke-width="7"'),
+snowman:circ(50,72,24,'#eaf4ff','stroke="#7fa6c9" stroke-width="2"')+circ(50,36,17,'#eaf4ff','stroke="#7fa6c9" stroke-width="2"')+rect(36,8,28,15,K,2)+rect(29,20,42,5,K)+eyes(33,44,56)+path('M50 38 68 42 50 44Z','#f58b1f')+line('M35 50H65',R,7)+circ(50,66,3,K)+circ(50,78,3,K),
+stocking:path('M32 16H64V54L84 72Q90 92 68 92Q56 92 30 68Q28 62 32 56Z',R)+rect(27,8,42,16,W,5)+line('M27 24H69','#b9bccb',2)+star(48,46,10,G),
+candle:path('M50 6Q68 28 50 38Q34 28 50 6Z','#ff9a1f')+circ(50,28,5,G)+line('M50 37V44',K,3)+rect(38,42,24,46,'#f4e7c5',4)+path('M38 42h24v8q-6 0-6 10q-6 2-6-8q-4 8-12 2Z',W)+rect(24,86,52,8,BR,4),
+bell:circ(50,84,9,'#c98d12')+path('M50 18C28 18 30 46 26 62Q24 72 14 76H86Q76 72 74 62C70 46 72 18 50 18Z',G)+path('M50 20 28 6v22ZM50 20 72 6v22Z',R)+circ(50,19,6,R),
+angel:'<ellipse cx="50" cy="12" rx="17" ry="6" fill="none" stroke="'+G+'" stroke-width="4"/>'+path('M40 46C8 24 2 62 38 72ZM60 46C92 24 98 62 62 72Z','#cfe4ff','stroke="#7fa6c9" stroke-width="2"')+path('M50 40 76 92H24Z','#fff3d6','stroke="'+G+'" stroke-width="3"')+circ(50,32,13,SK)+eyes(31,45,55)+line('M45 38q5 4 10 0',R,2),
+wreath:circ(50,52,31,'none','stroke="'+P+'" stroke-width="18"')+circ(50,52,31,'none','stroke="#2f8f63" stroke-width="8" stroke-dasharray="7 9"')+circ(24,38,4,R)+circ(76,40,4,R)+circ(72,72,4,R)+circ(28,72,4,R)+path('M50 82 30 70v24ZM50 82 70 70v24Z',R)+circ(50,82,6,'#e0415a'),
+hat:path('M16 72C18 34 44 12 66 20Q84 28 86 62L68 46Q72 62 74 72Z',R)+rect(10,68,72,18,W,9)+circ(84,66,11,W,'stroke="#b9bccb" stroke-width="2"')+line('M14 86H78','#b9bccb',2),
+cane:line('M38 92V34C38 6 76 6 76 34V42',W,16)+line('M38 92V34C38 6 76 6 76 34V42',R,16,'stroke-dasharray="9 11"'),
+elf:path('M27 50 6 40 24 70ZM73 50 94 40 76 70Z',SK)+circ(50,60,26,SK)+path('M24 48Q34 4 78 6L68 14Q78 28 76 48Q50 36 24 48Z',P)+circ(80,7,6,G)+line('M25 47Q50 36 75 47',R,6)+eyes(60)+line('M40 72q10 9 20 0',R,3),
+reindeer:line('M34 36 20 16M27 26 10 28M25 22 26 6M66 36 80 16M73 26 90 28M75 22 74 6',BR,5)+path('M22 44 6 40 22 58ZM78 44 94 40 78 58Z',BR)+'<ellipse cx="50" cy="60" rx="28" ry="32" fill="#c08048"/>'+'<ellipse cx="50" cy="76" rx="17" ry="14" fill="#f1d2ac"/>'+circ(50,70,9,R)+eyes(52,39,61),
+sleigh:path('M14 24Q34 22 36 44H66Q68 30 84 28Q92 56 76 68H28Q14 62 14 24Z',R)+line('M20 46Q40 62 82 48',G,4)+line('M32 68V80M70 68V80',K,4)+line('M10 82H76Q94 80 90 68',G,7),
+gingerbread:circ(50,24,18,BR)+line('M50 46 20 50M50 46 80 50M46 62 30 86M54 62 70 86',BR,19)+rect(36,38,28,32,BR,10)+eyes(21,44,56)+line('M43 30q7 6 14 0',W,3)+circ(50,48,3.5,R)+circ(50,60,3.5,P)+line('M22 45v10M78 45v10M26 80l9 8M74 80l-9 8',W,2.5),
+holly:leaf(50,56,-160)+leaf(50,56,-20)+leaf(50,56,95)+circ(44,52,9,R)+circ(58,52,9,R)+circ(51,64,9,R)+circ(41,49,2.5,W)+circ(55,49,2.5,W),
+mistletoe:line('M50 14V60M50 34 26 56M50 34 74 56M50 52 36 78M50 52 66 78','#4b7d3a',3)+oval(24,62,55)+oval(34,52,10)+oval(76,62,-55)+oval(66,52,-10)+oval(32,84,70)+oval(70,84,-70)+circ(46,58,6,W,'stroke="#8aa" stroke-width="1.5"')+circ(56,62,6,W,'stroke="#8aa" stroke-width="1.5"')+circ(50,70,6,W,'stroke="#8aa" stroke-width="1.5"')+path('M50 16 34 6v20ZM50 16 66 6v20Z',R),
+snowflake:(()=>{let s='';for(let a=0;a<360;a+=60)s+='<g transform="rotate('+a+' 50 50)">'+line('M50 50V8M50 22 40 12M50 22 60 12M50 36 42 29M50 36 58 29','#2f86d6',5)+'</g>';return s})(),
+chimney:path('M4 82 50 52 96 82V96H4Z','#56607c')+rect(34,30,32,42,'#b8503a')+line('M34 44H66M34 58H66M50 30V44M42 44V58M58 44V58M50 58V70','#f1c9b8',2)+rect(29,23,42,11,W,4)+circ(56,14,6,'#b9bccb')+circ(68,8,8,'#b9bccb'),
+card:path('M12 22 50 14V90L12 82Z','#e8e3f3')+path('M50 14 88 22V82L50 90Z',W,'stroke="'+K+'" stroke-width="3"')+path('M69 34 82 62H56Z',P)+rect(66,62,6,9,BR)+star(69,31,6,G)+line('M20 36l22-4M20 48l22-3M20 60l22-2',K,3),
+carol:path('M8 30Q30 20 50 32Q70 20 92 30V84Q70 74 50 86Q30 74 8 84Z',W,'stroke="'+R+'" stroke-width="4"')+line('M50 32V86',R,3)+line('M16 44l26 2M16 55l26 2M16 66l26 2M58 46l26-2M58 57l26-2M58 68l26-2','#9a9ab5',2)+circ(30,56,5,K)+line('M35 56V36l12 4',K,3)+circ(70,58,5,K)+line('M75 58V40',K,3),
+ornament:line('M30 4V24M70 4V40',K,2)+path('M30 66C-2 46 8 18 30 34C52 18 62 46 30 66Z',G,'stroke="#c98d12" stroke-width="3"')+circ(30,27,4,'#b9bccb')+path('M70 40 86 66 70 96 54 66Z','#3b82d6')+line('M56 66H84',W,4)+circ(70,40,4,'#b9bccb'),
+eve:rect(14,18,72,72,W,8)+rect(14,18,72,22,R,8)+line('M30 10V26M70 10V26',K,6)+'<text x="50" y="80" text-anchor="middle" font-size="38" font-weight="700" font-family="Arial,sans-serif" fill="'+K+'">24</text>'+circ(68,50,7,G)+circ(72,47,6,W)
+};
+const WORDS=[['tree','a','Christmas tree'],['bauble','a','bauble'],['star','a','star'],['present','a','present'],['snowman','a','snowman'],['stocking','a','stocking'],['candle','a','candle'],['bell','a','bell'],['angel','an','angel'],['wreath','a','wreath'],['hat','a','Santa hat'],['cane','a','candy cane'],['elf','an','elf'],['reindeer','a','reindeer'],['sleigh','a','sleigh'],['gingerbread','a','gingerbread man'],['holly','','holly'],['mistletoe','','mistletoe'],['snowflake','a','snowflake'],['chimney','a','chimney'],['card','a','card'],['carol','a','carol'],['ornament','an','ornament'],['eve','','Christmas Eve']].map(([id,a,n])=>({id,n,full:(a?a+' ':'')+n}));
+const byId=Object.fromEntries(WORDS.map(w=>[w.id,w]));
+const svg=id=>'<svg viewBox="0 0 100 100" aria-hidden="true">'+ICON[id]+'</svg>';
+
+const $=q=>document.querySelector(q);
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const canTalk='speechSynthesis'in window;
+function talk(t){if(!canTalk)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.8;speechSynthesis.speak(u)}catch(e){}}
+const speaker=t=>{const b=el('button',{textContent:'🔊 Listen',onclick:()=>talk(t)});b.hidden=!canTalk;return b};
+
+const KEY='word-calendar-v1';
+function newGame(teams){
+  const order=shuffle(WORDS.filter(w=>w.id!=='eve').map(w=>w.id)).concat('eve');
+  return {teams,turn:0,score:[0,0],order,done:[]};
+}
+let S=newGame(1),view='game',hidden=false;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.order&&s.order.length===24&&s.order.every(i=>byId[i]))S=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const TEAM=['🧝 Elves','🦌 Reindeer'];
+
+let armed=null;
+function menu(){
+  const m=$('#menu');m.replaceChildren();
+  const tab=(id,label,on,fn)=>m.append(el('button',{id,textContent:label,className:on?'on':'',onclick:fn}));
+  tab('learn','📖 Learn the words',view==='learn',()=>{view='learn';render()});
+  [[1,'one','🎄 Play: class'],[2,'two','⚔️ Play: 2 teams']].forEach(([t,id,label])=>{
+    tab(id,armed===t?'Tap again: new game':label,view==='game'&&S.teams===t,()=>{
+      if(S.teams!==t||(view==='game'&&S.done.length)){
+        if(S.done.length&&armed!==t){armed=t;return menu()}
+        S=newGame(t);save();
+      }
+      armed=null;view='game';render();
+    });
+  });
+}
+function score(){
+  const s=$('#score');s.replaceChildren();
+  if(view==='learn'){s.append(el('button',{id:'hide',textContent:hidden?'Show the words':'Hide the words',onclick:()=>{hidden=!hidden;render()}}),el('span',{textContent:'Tap a picture and listen.'}));return}
+  if(S.teams===2)TEAM.forEach((n,i)=>s.append(el('span',{className:'team'+(S.turn===i&&S.done.length<24?' turn':''),textContent:n+': '+S.score[i]})));
+  s.append(el('span',{textContent:'Open: '+S.done.length+' / 24'}));
+  if(S.done.length===24){
+    const [a,b]=S.score,who=S.teams===1?'You know all 24 words!':a===b?"It's a draw!":TEAM[a>b?0:1]+' win!';
+    s.append(el('strong',{id:'end',textContent:'🎄 Merry Christmas! '+who}));
+  }
+}
+function render(){
+  menu();score();
+  const v=$('#view');v.replaceChildren();
+  if(view==='learn'){
+    const g=el('div',{className:'cards'});
+    WORDS.forEach(w=>{const c=el('button',{className:'card'+(hidden?' hide':''),innerHTML:svg(w.id)+'<span>'+w.full+'</span>'});c.setAttribute('aria-label',w.full);c.onclick=()=>{c.classList.remove('hide');talk(w.full)};g.append(c)});
+    v.append(g);return;
+  }
+  const cal=el('div',{className:'cal'});
+  S.order.forEach((id,i)=>{
+    const open=S.done.includes(id),locked=id==='eve'&&S.done.length<23&&!open;
+    const d=el('button',{className:'door'+(open?' open':'')+(locked?' locked':''),innerHTML:open?svg(id)+'<span>'+byId[id].full+'</span>':(i+1)+(locked?' 🔒':'')});
+    d.dataset.door=i+1;d.disabled=locked;
+    d.setAttribute('aria-label',open?byId[id].full:'Door '+(i+1));
+    d.onclick=()=>open?talk(byId[id].full):ask(id,i);
+    cal.append(d);
+  });
+  v.append(cal);
+}
+
+/* one door = one task; the type changes from door to door */
+function ask(id,i){
+  const w=byId[id],dlg=$('#dlg');
+  const spellable=/^[a-z]{3,8}$/.test(w.n);
+  let type=['name','find','listen','spell'][i%4];
+  if(id==='eve')type='name';
+  if(type==='spell'&&!spellable)type='name';
+  if(type==='listen'&&!canTalk)type='find';
+  const msg=el('p',{className:'msg'});let finished=false;
+  const head=el('h2',{textContent:'Door '+(i+1)+(S.teams===2?' · '+TEAM[S.turn]:'')});
+  const close=el('button',{id:'close',textContent:'Back to the calendar',onclick:()=>dlg.close()});
+  const miss=()=>{
+    msg.textContent=S.teams===2?'Not this time. Now '+TEAM[1-S.turn]+'!':'Try again!';msg.style.color=R;
+    if(S.teams===2){S.turn=1-S.turn;save();score();head.textContent='Door '+(i+1)+' · '+TEAM[S.turn]}
+  };
+  const win=()=>{
+    finished=true;S.done.push(id);
+    if(S.teams===2){S.score[S.turn]++;S.turn=1-S.turn}
+    save();render();talk(w.full);
+    msg.textContent='Yes! It is '+w.full+'.';msg.style.color=P;
+    close.textContent='Next ➜';close.classList.add('on');close.focus();
+  };
+  const body=el('div');
+  const others=shuffle(WORDS.filter(o=>o.id!==id&&!(id==='bauble'&&o.id==='ornament')&&!(id==='ornament'&&o.id==='bauble'))).slice(0,3);
+  if(others.some(o=>o.id==='bauble')&&others.some(o=>o.id==='ornament'))others[others.findIndex(o=>o.id==='ornament')]=WORDS.find(o=>o.id!==id&&o.id!=='bauble'&&o.id!=='ornament'&&!others.includes(o));
+  const options=(label)=>{
+    const g=el('div',{className:'opts'});
+    shuffle([w,...others]).forEach(o=>{const b=el('button',{innerHTML:label(o)});b.dataset.ok=o.id===id?1:0;b.setAttribute('aria-label',o.full);
+      b.onclick=()=>{if(finished)return;if(o.id!==id){b.className='wrong';b.disabled=true;return miss()}b.className='right';g.querySelectorAll('button').forEach(x=>x.disabled=true);win()};g.append(b)});
+    return g;
+  };
+  if(type==='name')body.append(el('div',{textContent:'What is it?'}),el('div',{className:'hero',innerHTML:svg(id)}),options(o=>o.full));
+  if(type==='find')body.append(el('div',{textContent:'Find the picture.'}),el('div',{className:'word',textContent:w.full}),speaker(w.full),options(o=>svg(o.id)));
+  if(type==='listen'){
+    const show=el('button',{textContent:'Show the word',onclick:()=>{show.textContent=w.full}});
+    body.append(el('div',{textContent:'Listen and find the picture.'}),el('div',{className:'row'},speaker(w.full),show),options(o=>svg(o.id)));
+  }
+  if(type==='spell'){
+    let n=0;
+    const slots=el('div',{className:'slots'}),letters=el('div',{className:'row'});
+    [...w.n].forEach(()=>slots.append(el('span',{className:'slot'})));
+    let mix;do{mix=shuffle([...w.n])}while(mix.join('')===w.n);
+    mix.forEach(ch=>{const b=el('button',{textContent:ch,onclick:()=>{
+      if(finished)return;
+      if(ch!==w.n[n]){b.className='wrong';setTimeout(()=>b.className='',500);return miss()}
+      slots.children[n++].textContent=ch;b.disabled=true;b.style.visibility='hidden';msg.textContent='';
+      if(n===w.n.length)win();
+    }});b.dataset.ch=ch;letters.append(b)});
+    body.append(el('div',{textContent:'Spell the word.'}),el('div',{className:'hero',innerHTML:svg(id)}),slots,letters);
+  }
+  dlg.replaceChildren(head,body,msg,close);
+  dlg.showModal();
+  if(type==='listen')talk(w.full);
+}
+render();
+</script>
+
+</body></html>
